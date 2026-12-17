@@ -1,6 +1,6 @@
 {
   "name": "@agentdrives/cli",
-  "version": "0.1.2",
+  "version": "0.5.0",
   "description": "Check whether an AI agent can sign up, get a key and do the work in a software product, from AgentDrives' test drives.",
   "type": "module",
   "bin": {
@@ -10,6 +10,7 @@
     "bin/",
     "lib/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

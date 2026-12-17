@@ -2,7 +2,11 @@
 
 ## Levels
 
-The live names and meanings are in `levels` in `https://agentdrives.com/api/tools.json?via=skill`. In short:
+Each level says the method it was set under in `method_version`. Every level published today is method v1's and
+carries v1's name; method v2 (16 Dec 2026: L0 Closed, L1 Readable, L2 Usable, L3 Self-serve, L4 Agent-ready, L5
+Agent-native) names only a level a v2 drive set. A v1 level and a v2 level of the same number are not the same level:
+read the name with its method. The live v1 names and meanings are in `levels` in
+`https://agentdrives.com/api/tools.json?via=skill`; v2's are at https://agentdrives.com/method#levels. Method v1 in short:
 
 | Level | Name | What an agent did |
 |---|---|---|
@@ -37,7 +41,8 @@ In `api/tools.json` (the directory) and `api/tools/<slug>.json` (one product, an
 
 | Field | Meaning |
 |---|---|
-| `level`, `level_name` | The level, 0 to 5, and its name |
+| `level`, `level_name` | The level, 0 to 5, and its name under its method |
+| `method_version` | The method the level was set under: `v1` (every level today) or `v2` |
 | `entry` | `self-start`: the agent signed up, verified and got its key alone |
 | `stages` | `in`, `work`, `pay`, `leave`, each with `state` (`yes`, `no`, `part`, `na`, `unreached`) and `text` |
 | `outcomes` | The five outcomes: `find`, `access`, `use`, `pay`, `leave`, each with `state` and `text` (the last four are the stages; `find`, shown as Learn, is whether our agent read the product's docs on its own and can act on them, and decides no level) |
@@ -65,12 +70,11 @@ Only in `api/tools/<slug>.json`:
 
 ```sh
 slug=$(curl -s 'https://agentdrives.com/api/tools.json?via=skill' | jq -r '.tools[] | select(.domain == "example.com") | .slug')
-slug=${slug:-example}   # outside the directory: the slug its domain suggests (or get_tool over MCP)
+slug=${slug:-example}   # outside the directory: the slug its domain suggests (or get_provider over MCP)
 curl -s "https://agentdrives.com/api/tools/$slug.json?via=skill" | jq '{level, level_name, stop, first_blocker, tips_for_agents, tested_at}'
 ```
 
 ## MCP
 
-- `https://agentdrives.com/api/mcp`: `search_tools`, `get_tool`, `list_categories`; no key.
-- `https://agentdrives.com/mcp`: the same, plus account tools with an API key (`x-api-key`), such as `order` with
-  `product: "free"` for a free check.
+- `https://agentdrives.com/api/mcp`: `choose_provider_for_task`, `search_tools`, `get_provider`, `list_categories`; no key.
+- `https://agentdrives.com/mcp`: the same tools; no account or key.

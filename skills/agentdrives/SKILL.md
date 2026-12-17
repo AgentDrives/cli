@@ -14,15 +14,17 @@ and tips for agents. Look it up before you commit to a product or start a sign-u
 
 Use the first of these you have:
 
-- **AgentDrives MCP server** (connected as a tool): `get_tool` for one product, `search_tools` to shortlist by what it
-  does, category or minimum level, `list_categories` for the category ids. If the server lists
-  `find_tools_for_task`, use it to search by task.
+- **AgentDrives MCP server** (connected as a tool): `choose_provider_for_task` to search by task, `get_provider` for
+  one product, `search_tools` to shortlist by what it does, category or minimum level, `list_categories` for the
+  category ids.
 - **The CLI**: `npx @agentdrives/cli level <domain or name> --json` for one product (part of a name works; when
   nothing matches, it suggests the closest names), `npx @agentdrives/cli find "<task>" --json`
-  for a shortlist (`--self-serve` keeps only products an agent gets into alone).
+  for a shortlist (`--self-serve` keeps only products an agent gets into alone), `npx @agentdrives/cli products
+  --has mcp_open --json` for the whole directory (send `--cursor` back for the next page), `changes --cursor <c>` to
+  follow what changed.
 - **Plain HTTP**, no key needed:
   - `https://agentdrives.com/api/tools.json?via=skill`: the directory, with `slug`, `name`, `domain`, `category`, `level`,
-    `level_name`, `stages`, `stop`, `first_blocker`, `blocks_agent`, `pays_with`, `tested_at`; and `levels`, the meaning
+    `level_name`, `method_version`, `stages`, `stop`, `first_blocker`, `blocks_agent`, `pays_with`, `tested_at`; and `levels`, the meaning
     of each level. Every product we drove is in it.
   - `https://agentdrives.com/api/tools/<slug>.json?via=skill`: one product, with `can_do`, `cannot_do`,
     `tips_for_agents` and `agent_check`.
@@ -33,7 +35,7 @@ Use the first of these you have:
 
 To find a product by domain, match `domain` without `www.`; for a subdomain, try its parent domain. Not in the list:
 try `https://agentdrives.com/api/tools/<slug>.json?via=skill` with the slug its domain suggests ("example" for
-example.com), or the MCP server's `get_tool`, which takes a name or domain.
+example.com), or the MCP server's `get_provider`, which takes a name or domain.
 
 ## 2. Read the result
 
@@ -54,8 +56,15 @@ example.com), or the MCP server's `get_tool`, which takes a name or domain.
   API key, or pick a product that gets in alone. Never solve a CAPTCHA or work around a bot check.
 - **Can't pay on its own** (the `pay` stage isn't `yes`): a person pays.
 - **Choosing between products**: prefer the higher level that does the job, then the one that gets in alone.
-- **Not found by any of these**: say AgentDrives hasn't driven it yet. Don't guess a level. The person can run a free
-  check of it (`npx @agentdrives/cli check <domain>`, or the link it prints); start one only when they ask.
+- **Not found by any of these**: say AgentDrives hasn't driven it yet. Don't guess a level. If the product is theirs,
+  the person can order a drive of it (`npx @agentdrives/cli check <domain>` prints the link); never order for them.
+- **The person's own AgentDrives account** (orders, reports): only when they ask, with their work address:
+  `agentdrives signin <email>`, then `--code` with the code they read you from the mail, `agentdrives account`, and
+  `agentdrives signout` when done. Never print or store the session token elsewhere.
+- **Ordering for the person's own product, when they ask you to**: `agentdrives signup` (an account and key, no
+  address), `agentdrives domain add <their domain>`, have them put up the TXT record or file, `agentdrives domain check
+  <id>`, `agentdrives order place --plan report --product <domain>`, then hand them the link `agentdrives order pay
+  <order>` prints to pay, and `agentdrives login-link`'s link or code for their dashboard. Never pay or order unasked.
 
 ## 4. Tell the person
 

@@ -13,20 +13,63 @@ npm install -g @agentdrives/cli
 
 Or run it without installing: `npx @agentdrives/cli level stripe.com`. Needs Node 18 or newer, or Bun.
 
+## MCP server
+
+Before your agent picks a tool, it can ask how far an agent got there. The read tools need no account or key; the
+same server also takes orders and signs a vendor in to its account.
+
+### Claude Code
+
+Run it in your terminal:
+
+```
+claude mcp add --transport http agentdrives https://agentdrives.com/api/mcp
+```
+
+Then `claude mcp list` shows it connected.
+
+### Cursor
+
+Add it to `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project:
+
+```
+{
+  "mcpServers": {
+    "agentdrives": {
+      "url": "https://agentdrives.com/api/mcp"
+    }
+  }
+}
+```
+
+Then Cursor Settings → MCP lists its tools.
+
+### Codex
+
+Run it in your terminal:
+
+```
+codex mcp add agentdrives --url https://agentdrives.com/api/mcp
+```
+
+Then `codex mcp list` shows it.
+
+Other clients and the tools: [agentdrives.com/docs/mcp](https://agentdrives.com/docs/mcp).
+
 ## Example
 
 <!-- example -->
 ```console
 $ agentdrives level stripe.com
 Stripe · stripe.com · Payments
-Level 3 of 5: Does the work. An agent gets in on its own and does half the core work or more.
+Level 3 of 5 (method v1): Does the work. An agent gets in on its own and does half the core work or more.
 
   ✓ Access  Gets in on its own: try first, claim later
   ~ Use     Work done: 67% of the core
   · Pay     No payment made: paying needs an account
-  ✓ Leave   Nothing to cancel; what it made goes after 60 days
+  ~ Leave   Nothing to cancel; what it made goes after 60 days
 
-Stops at: Delete the account. No agent route deletes an unclaimed sandbox: `stripe sandboxes delete` needs a live-account `stripe login`, there is no API or MCP delete, and the Dashboard…
+Stops at: Pay. Not tried: paying needs an account
 Bot check: hCaptcha at Sign up. The agent got in another way.
 …
 Driven 2 Nov 2026
@@ -51,7 +94,7 @@ agentdrives level https://www.notion.com/pricing
 agentdrives level attio --json
 ```
 
-A product we haven't driven yet exits with code 3 and the link to check it.
+A product we haven't driven yet exits with code 3 and the link to have it driven.
 
 ### `agentdrives status <domain|slug> --min-level <0-5>`
 
@@ -100,39 +143,91 @@ agentdrives find "invoices" --category invoicing --limit 3
 
 ### `agentdrives check <domain>`
 
-A free check: where an agent would likely get stuck on a product, private to you, in a few minutes. With an API key
-it starts here; without one you get the link to start it in your browser (`--open` opens it).
+The link to order a full drive of a product by our agent and its private report: you confirm a work address at the
+product's domain, then pay. When the product is listed, its level comes first: that part is free. `--open` opens the
+link in your browser. Nothing starts from the command line.
 
 ```sh
-export AGENTDRIVES_API_KEY=...                   # from https://agentdrives.com/app/keys
 agentdrives check acme.com
 ```
 
-Run it again while the check runs and it says it is still running (exit code 0), with its order id. One free check
-per domain every 90 days; within them you get the latest one.
+### `agentdrives report [<order>]`
 
-### `agentdrives report <order>`
-
-A check's result: where an agent would likely stop, and the report. While the check runs, it says so and when to ask
-again (exit code 0, `ready: false` in `--json`).
+Where your orders and reports are on the web: your account on agentdrives.com. With an order id (`ord_…`, in your
+order mail) it links that order. Each report is also mailed to you when it is ready. From the command line, sign in
+and read them with `agentdrives account` (below).
 
 ```sh
-agentdrives report o-1a2b
+agentdrives report ord_0123456789abcdef
 ```
 
-### `agentdrives signup`
+### Your account: `signin`, `account`, `signout` (0.4.0)
 
-An account for your agent, with its API key at once: no address, no person. Until a person claims it (the claim link
-in the answer) it gets one free check a day. `--name` names your agent to that person; `--email` mails them the link.
+A vendor's account is the work address it ordered with. Signing in is the API's own flow
+([agentdrives.com/docs/api#account](https://agentdrives.com/docs/api#account)): a 6-digit code mailed to the address,
+then a session token, sent as `Authorization: Bearer`. No password, no browser, no prompt.
 
 ```sh
-agentdrives signup --name my-agent
-export AGENTDRIVES_API_KEY=...                   # the key it printed, shown only once
+agentdrives signin you@acme.com                  # mails a code (valid 10 minutes)
+agentdrives signin you@acme.com --code 123456    # signs in; keeps the session in ~/.config/agentdrives/session.json
+agentdrives account                              # orders, private reports and evidence links, certificates, subscriptions
+agentdrives signout                              # ends the session and removes the file (--all: every session)
 ```
 
-### `agentdrives whoami`
+The session file is mode 0600, in `AGENTDRIVES_CONFIG_DIR`, else `$XDG_CONFIG_HOME/agentdrives`, else
+`~/.config/agentdrives`. `AGENTDRIVES_SESSION=<token>` takes a session from elsewhere (MCP's `vendor_confirm_sign_in`)
+instead; the token never goes on the command line. When the file can't be written (a read-only home), `signin`
+prints the token once with how to use it. A free-mail address or a wrong code exits 4; `account` and `signout` with no
+session, or one that has ended, exit 5. `login`, `logout` and `whoami` are the same commands.
 
-Your key's account: a person's or an agent's, its limits, its domains and its orders with their ids.
+### An agent's own account (0.5.0)
+
+No address, no form: an account and its API key in one call, then the agent orders and pays for its own product.
+
+```sh
+agentdrives signup                                   # an account and its API key, kept in the session file (0600)
+agentdrives domain add acme.com                      # a DNS TXT record or a /.well-known file to put up
+agentdrives domain check dom_0123456789abcdef        # once it is up: the domain is proved
+agentdrives order place --plan report --product acme.com   # the order, owned by the account; nothing charged
+agentdrives order pay ad-report-acme-0123456789abcdef      # Stripe's Checkout link, for your person
+agentdrives login-link                               # a one-time link and code (15 minutes) to the dashboard
+```
+
+The key goes to the API as `Authorization: Bearer`, from the same file `signin` uses (or `AGENTDRIVES_SESSION`); a
+second `signup` keeps the first account (exit 4). `signout` forgets the key here; it stays live until revoked
+(`key_revoke`). The order needs the product's domain proved first (exit 4 `domain_unproved` until then); no drive
+starts before it is paid.
+
+### The whole directory (0.3.0)
+
+Every product we drove or surveyed (5,600+), over the same tools as the MCP server (`/api/<tool>`):
+
+```sh
+agentdrives products --has mcp_open,x402 --min-level 3          # filtered, best first, 25 a page
+agentdrives products --not-driven --has llms_txt --cursor <c>    # the next page, with the cursor the last one printed
+agentdrives scorecard agentmail.to                               # one product's full record, survey, history, evidence
+agentdrives compare resend postmark --task "send email"
+agentdrives leaderboards --top 3
+agentdrives search "email api"                                   # products --query, in words
+agentdrives changes --since 2026-11-01                           # then: agentdrives changes --cursor <c> (or: follow)
+agentdrives adoption --weeks 8
+```
+
+`--has` takes any of `llms_txt`, `openapi`, `mcp`, `mcp_open`, `mcp_oauth`, `cli`, `signup`, `pricing`, `free_tier`,
+`x402`, `no_bot_challenge`. The data is CC BY 4.0: the text output ends with the credit line, `--json` keeps the
+answer's `attribution`. `scorecard` of a product not in the directory exits 3.
+
+### Order for your own product
+
+```sh
+agentdrives plans
+agentdrives order start --plan report --product acme.com --email you@acme.com
+agentdrives order confirm --plan report --product acme.com --email you@acme.com --code 123456 --idempotency-key my-order-1
+```
+
+`start` mails a 6-digit code to your work address at the product's domain; `confirm` takes the order and prints
+Stripe's Checkout link. Nothing is charged before Checkout. An address outside the product's domain or a wrong code
+exits 4 with the fix.
 
 ## For scripts and agents
 
@@ -144,29 +239,29 @@ Every command takes `--json` and prints one JSON object. Errors in `--json` mode
 | 0 | Done |
 | 1 | The API answered with an error, or couldn't be reached; `status`: the level is below `--min-level` |
 | 2 | Wrong command or option |
-| 3 | `level`, `status`, `surfaces`: we haven't driven the product yet |
+| 3 | `level`, `status`, `surfaces`, `scorecard`: the product isn't in the directory |
+| 4 | Refused: `order`, `signin` with an address outside the product's domain or a free-mail one, or a wrong code; `order place` before the domain is proved; a second `signup` |
+| 5 | Not signed in: `account`, `signout` with no session, or one that has ended; `domain`, `order place`/`pay`, `login-link` with no live API key |
 
-`level --json` gives `product` with `level`, `level_name`, `gets_in_alone`, `stages`, `stop` (`at`, `step`, `why`),
+`level --json` gives `product` with `level`, `level_name`, `method_version` (`v1` or `v2`: the method the level was set under), `gets_in_alone`, `stages`, `stop` (`at`, `step`, `why`),
 `bot_check` (`vendor`, `at` and `step`: where the agent met it, `other_way`: it got in another way), `can_do`,
 `cannot_do`, `tips_for_agents`, `pays_with`, `paid`, `tested_at`, `page` and `json` (the full record). `find --json`
 gives `results`, a list of the same fields without the last four. `status --json` gives `found`, `slug`, `level`,
-`level_name`, `min_level`, `pass`, `reason`, `tested_at` and `page`. `surfaces --json` gives `found`, `slug`, `level`,
-`level_name`, `issues_found`, `tested_at` and `agent_surfaces` as the product's record has them, then `surfaces`: one
+`level_name`, `method_version`, `min_level`, `pass`, `reason`, `tested_at` and `page`. `surfaces --json` gives `found`, `slug`, `level`,
+`level_name`, `method_version`, `issues_found`, `tested_at` and `agent_surfaces` as the product's record has them, then `surfaces`: one
 row per surface with `surface`, `state` (`tested`, `documented`, `none_found` or `unknown`), `documented`, `tested`,
 `source` and `date`, and `page` and `json`.
 
-`check --json` gives `started`, and `order_id` once there is one; while a check runs, `running: true`, `state` and
-`check_eta`. `report --json` gives `ready`, then `report` and `next` (the result), or `state` and `note` while it
-runs. `whoami --json` gives `account` (`id`, `type`, `claimed`, `email`), `agent` (its `limits`, for an account a
-person hasn't claimed), `data_plan`, `claims` and `orders`. `signup --json` is the API's answer: `api_key`,
-`limits` and `claim` (`url`, `expires_at`).
+`check --json` gives `domain`, `started` (always `false`), `link` (the order form) and, for a listed product,
+`listed` (the fields `find` gives). `report --json` gives `order_id` (when given), `link` and `note`. `signin --code
+--json` gives `email`, `expires_at`, `signed_in` and `saved` (the session file; never the token, unless it couldn't be
+saved). `account --json` and the tool commands give the API's whole answer (`result`, and for the data `attribution`).
 
-Options: `--key <key>` (or `AGENTDRIVES_API_KEY`), `--base <url>` (or `AGENTDRIVES_URL`, default
-`https://agentdrives.com`).
+Options: `--base <url>` (or `AGENTDRIVES_URL`, default `https://agentdrives.com`); `AGENTDRIVES_SESSION`,
+`AGENTDRIVES_CONFIG_DIR` for the account.
 
 ## Other ways in
 
-- MCP: `https://agentdrives.com/api/mcp` (no key) or `https://agentdrives.com/mcp` (with your key).
 - JSON: `https://agentdrives.com/api/tools.json` and `https://agentdrives.com/api/tools/<slug>.json`.
 - The data is CC BY 4.0: say it comes from AgentDrives and link the product's page.
 
