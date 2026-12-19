@@ -203,7 +203,7 @@ Run `agentdrives key current --json` to see the public `account` and `key_id`. K
 Choose one action with a key that has account scope.
 
 - `agentdrives key revoke key_0123456789abcdef` permanently stops that key. Revoking your last key can lock you out.
-- `agentdrives account delete --confirm acct_0123456789abcdef` deletes the account and ends every key and session.
+- `agentdrives account delete --confirm acct_0123456789abcdef` deletes the account and ends every key and session; signed in by code, `--confirm` takes your address.
   Use this directly while your key still works. Open work or a renewing plan blocks deletion.
 
 Both accept `--json`. A successful operation clears the matching local key. Unset `AGENTDRIVES_SESSION` yourself

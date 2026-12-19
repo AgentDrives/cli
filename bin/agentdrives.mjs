@@ -59,7 +59,7 @@ The whole directory
       --query <words>                      In its name, slug or domain
       --category <id>                      Only this category
       --min-level <0-5>, --max-level <0-5> Only driven products in this level range
-      --driven, --not-driven, --confirmed  Driven or only surveyed; a level two drives confirm
+      --driven, --not-driven               Driven or only surveyed
       --has <list>                         All of: llms_txt, openapi, mcp, mcp_open, mcp_oauth, cli, signup, pricing,
                                            free_tier, x402, no_bot_challenge (comma separated)
       --since <YYYY-MM-DD>                 Driven on or after this day
@@ -83,7 +83,7 @@ An agent's own account (no address, no form: an API key)
   agentdrives signup [--name <n>]          Makes an account and its API key, kept in ${CONFIG} (0600)
   agentdrives key current                  Show the account and key IDs without the secret
   agentdrives key revoke <key_id>          Permanently revoke one remote key. Keep another way in
-  agentdrives account delete --confirm <acct_id>
+  agentdrives account delete --confirm <acct_id | your address>
                                            Permanently delete the account, all keys and sessions
   agentdrives domain add <domain>          A challenge to prove the product's domain: a DNS TXT record or a file
   agentdrives domain check <dom_id>        Checks it once the record or file is up
@@ -121,7 +121,7 @@ Reading the directory needs no account or key. Only your own orders and reports 
 
 // --key and --email are taken and ignored by signup, so an old script reaches its answer, not a usage error; --name names the account.
 const FLAGS = { json: "bool", all: "bool", "self-serve": "bool", open: "bool", help: "bool", version: "bool", category: "value", limit: "value", "min-level": "value", key: "value", base: "value", name: "value", email: "value",
-  query: "value", "max-level": "value", driven: "bool", "not-driven": "bool", confirmed: "bool", has: "value", since: "value", sort: "value", cursor: "value",
+  query: "value", "max-level": "value", driven: "bool", "not-driven": "bool", has: "value", since: "value", sort: "value", cursor: "value",
   confirm: "value", task: "value", top: "value", product: "value", weeks: "value", plan: "value", code: "value", "idempotency-key": "value" };
 const SHORT = { h: "help", v: "version" };
 
@@ -524,16 +524,18 @@ async function cmdKey(api, opt, args, env) {
 }
 
 async function cmdDelete(api, opt, args, env) {
-  if (args.length !== 1 || !/^acct_[0-9a-f]{16}$/.test(opt.confirm ?? ""))
-    throw new Usage("account delete --confirm <acct_id> (find the ID with agentdrives key current)");
-  const s = keyOf(env);
-  if (!s) return refused(opt, NO_KEY);
+  // A kept API key confirms with its acct_ ID; a mailed-code session (signin) with its address.
+  const s = loadSession(env);
+  const key = s && isKey(s.token);
+  if (args.length !== 1 || !(key ? /^acct_[0-9a-f]{16}$/ : /^[^@\s]+@[^@\s]+$/).test(opt.confirm ?? ""))
+    throw new Usage("account delete --confirm <acct_id> with an API key (find the ID with agentdrives key current), or --confirm <your address> when signed in by code");
+  if (!s) return refused(opt, { status: 401 });
   try {
     const { result } = await api.tool("vendor_delete_account", { confirm: opt.confirm }, bearer(s));
-    if (result?.status !== "deleted" || result.account !== opt.confirm)
+    if (result?.status !== "deleted" || (key && result.account !== opt.confirm))
       throw new ApiError("Deletion unconfirmed. Check agentdrives account before retrying.");
-    const forgot = clearKey(env, s.token);
-    emit(opt, { ...result, forgot }, `Deleted ${result.account}. All keys and sessions ended.`);
+    const forgot = key ? clearKey(env, s.token) : forgetSession(env);
+    emit(opt, { ...result, forgot }, `Deleted ${result.account || opt.confirm}. All keys and sessions ended.`);
     return 0;
   } catch (e) { return refused(opt, e); }
 }
@@ -584,10 +586,10 @@ async function cmdProducts(api, opt, args) {
   if (opt.driven && opt["not-driven"]) throw new Usage("--driven and --not-driven: give one");
   const a = await api.tool("list_products", clean({
     query: opt.query, category: opt.category, min_level: int(opt, "min-level", 0, 5), max_level: int(opt, "max-level", 0, 5),
-    driven: opt.driven ? true : opt["not-driven"] ? false : undefined, confirmed: opt.confirmed || undefined,
+    driven: opt.driven ? true : opt["not-driven"] ? false : undefined,
     has: opt.has ? String(opt.has).split(",").map((x) => x.trim()).filter(Boolean) : undefined, tested_since: opt.since,
     sort: opt.sort, limit: int(opt, "limit", 1, 100), cursor: opt.cursor }));
-  const rows = a.result.map((r) => `${lvl(r).padEnd(3)} ${r.confirmed ? "✓" : " "} ${String(r.slug).padEnd(28)} ${String(r.domain ?? "").padEnd(28)} ${r.has.join(",")}`);
+  const rows = a.result.map((r) => `${lvl(r).padEnd(3)} ${String(r.slug).padEnd(28)} ${String(r.domain ?? "").padEnd(28)} ${r.has.join(",")}`);
   emit(opt, a, `${a.total} products${a.offset ? ` (from ${a.offset + 1})` : ""}\n${rows.join("\n")}` +
     (a.next_cursor ? `\nNext page: --cursor ${a.next_cursor}` : "") + credit(a.attribution));
   return 0;
@@ -599,7 +601,7 @@ async function cmdScorecard(api, opt, args) {
   try { a = await api.tool("get_scorecard", { product: args[0] }); }
   catch (e) { if (e.code === "not_found") { emit(opt, { found: false, query: args[0], fix: e.fix }, `${args[0]} isn't in the AgentDrives directory. ${e.fix}`); return 3; } throw e; }
   const p = a.result;
-  const lines = [`${p.name} (${p.domain ?? p.slug}): ${p.driven ? `level ${p.level}, ${p.level_name}${methodVersion(p) ? `, method ${methodVersion(p)}` : ""}${p.confirmed ? ", confirmed" : ""}, driven ${day(p.tested_at)}` : "surveyed, not driven yet"}`];
+  const lines = [`${p.name} (${p.domain ?? p.slug}): ${p.driven ? `level ${p.level}, ${p.level_name}${methodVersion(p) ? `, method ${methodVersion(p)}` : ""}, driven ${day(p.tested_at)}` : "surveyed, not driven yet"}`];
   if (p.summary) lines.push(p.summary);
   for (const st of p.steps ?? []) lines.push(`  ${String(st.label).padEnd(8)} ${st.state}: ${st.text}`);
   if (p.survey) lines.push(`Survey ${day(p.survey.at)}: llms.txt ${p.survey.llms_txt ? "yes" : "no"}, OpenAPI ${p.survey.openapi ? "yes" : "no"}, MCP ${p.survey.mcp ?? "none"}${p.survey.mcp_server ? ` ${p.survey.mcp_server}` : ""}, x402 ${p.survey.pays_402 ? "yes" : "no"}`);
@@ -622,7 +624,7 @@ async function cmdLeaderboards(api, opt, args) {
   if (args.length) throw new Usage("leaderboards takes options only: --category <id>, --top <n>");
   const a = await api.tool("list_leaderboards", clean({ category: opt.category, top: int(opt, "top", 1, 50) }));
   emit(opt, a, a.result.map((b) => `${b.category_name ?? b.category} (${b.driven} driven of ${b.surveyed})\n` +
-    b.top.map((p) => `  ${p.place}. ${lvl(p)} ${p.name}${p.confirmed ? " ✓" : ""}`).join("\n")).join("\n") + credit(a.attribution));
+    b.top.map((p) => `  ${p.place}. ${lvl(p)} ${p.name}`).join("\n")).join("\n") + credit(a.attribution));
   return 0;
 }
 

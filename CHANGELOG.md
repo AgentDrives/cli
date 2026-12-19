@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 (19 Dec 2026)
+
+- `account delete` works when signed in by code too: `--confirm <your address>` deletes that account (an API key still
+  confirms with its `acct_` ID), and the session file goes with it.
+
+## 0.7.0 (19 Dec 2026)
+
+- A product's level is its newest valid drive's, up or down: `products` drops `--confirmed` and the ✓ column, and
+  `level` and `leaderboards` no longer say "confirmed". The API no longer answers `confirmed`.
+
 ## 0.6.0 (19 Dec 2026)
 
 - `order place` takes `--email` and `--code`: the product is proved by a code mailed to your address at its domain
