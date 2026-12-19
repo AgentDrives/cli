@@ -186,17 +186,28 @@ No address, no form: an account and its API key in one call, then the agent orde
 
 ```sh
 agentdrives signup                                   # an account and its API key, kept in the session file (0600)
-agentdrives domain add acme.com                      # a DNS TXT record or a /.well-known file to put up
-agentdrives domain check dom_0123456789abcdef        # once it is up: the domain is proved
-agentdrives order place --plan report --product acme.com   # the order, owned by the account; nothing charged
-agentdrives order pay ad-report-acme-0123456789abcdef      # Stripe's Checkout link, for your person
+agentdrives order start --plan audit --product acme.com --email you@acme.com   # a code to your address at the domain
+agentdrives order place --plan audit --product acme.com --email you@acme.com --code 123456   # the order, owned by the account; nothing charged
+agentdrives order pay ad-audit-acme-0123456789abcdef      # Stripe's Checkout link, for your person
 agentdrives login-link                               # a one-time link and code (15 minutes) to the dashboard
 ```
 
 The key goes to the API as `Authorization: Bearer`, from the same file `signin` uses (or `AGENTDRIVES_SESSION`); a
 second `signup` keeps the first account (exit 4). `signout` forgets the key here; it stays live until revoked
-(`key_revoke`). The order needs the product's domain proved first (exit 4 `domain_unproved` until then); no drive
+(`key_revoke`). The order needs the code mailed to your address at the product's domain (exit 4 `ownership_unproved` without it); no drive
 starts before it is paid.
+
+### Revoke a key or delete an account (0.5.1)
+
+Run `agentdrives key current --json` to see the public `account` and `key_id`. Keep the secret out of command arguments.
+Choose one action with a key that has account scope.
+
+- `agentdrives key revoke key_0123456789abcdef` permanently stops that key. Revoking your last key can lock you out.
+- `agentdrives account delete --confirm acct_0123456789abcdef` deletes the account and ends every key and session.
+  Use this directly while your key still works. Open work or a renewing plan blocks deletion.
+
+Both accept `--json`. A successful operation clears the matching local key. Unset `AGENTDRIVES_SESSION` yourself
+if you supplied it. Check with `agentdrives account` (exit 5 after losing access). Neither command needs email or a browser.
 
 ### The whole directory (0.3.0)
 
@@ -221,8 +232,8 @@ answer's `attribution`. `scorecard` of a product not in the directory exits 3.
 
 ```sh
 agentdrives plans
-agentdrives order start --plan report --product acme.com --email you@acme.com
-agentdrives order confirm --plan report --product acme.com --email you@acme.com --code 123456 --idempotency-key my-order-1
+agentdrives order start --plan audit --product acme.com --email you@acme.com
+agentdrives order confirm --plan audit --product acme.com --email you@acme.com --code 123456 --idempotency-key my-order-1
 ```
 
 `start` mails a 6-digit code to your work address at the product's domain; `confirm` takes the order and prints
@@ -240,7 +251,7 @@ Every command takes `--json` and prints one JSON object. Errors in `--json` mode
 | 1 | The API answered with an error, or couldn't be reached; `status`: the level is below `--min-level` |
 | 2 | Wrong command or option |
 | 3 | `level`, `status`, `surfaces`, `scorecard`: the product isn't in the directory |
-| 4 | Refused: `order`, `signin` with an address outside the product's domain or a free-mail one, or a wrong code; `order place` before the domain is proved; a second `signup` |
+| 4 | Refused: `order`, `signin` with an address outside the product's domain or a free-mail one, or a wrong code; `order place` without the mailed code; a second `signup` |
 | 5 | Not signed in: `account`, `signout` with no session, or one that has ended; `domain`, `order place`/`pay`, `login-link` with no live API key |
 
 `level --json` gives `product` with `level`, `level_name`, `method_version` (`v1` or `v2`: the method the level was set under), `gets_in_alone`, `stages`, `stop` (`at`, `step`, `why`),

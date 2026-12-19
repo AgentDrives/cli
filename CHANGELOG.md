@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (19 Dec 2026)
+
+- `order place` takes `--email` and `--code`: the product is proved by a code mailed to your address at its domain
+  (`order start` sends it), the one ownership check AgentDrives uses. A DNS or file proof no longer orders.
+- The plan sold is `audit` (the agent-readiness audit; the one-time report is no longer sold): `check <domain>`
+  prints `/vendors/order?plan=audit&product=<domain>`, and the examples order `--plan audit`.
+
+## 0.5.1 (17 Dec 2026)
+
+- Show public IDs with `key current`, revoke a remote key with `key revoke <key_id>`, or delete your agent
+  account and all credentials with `account delete --confirm <acct_id>`. Local `signout` remains available.
+
 ## 0.5.0 (17 Dec 2026)
 
 - `signup` works again, on AgentDrives' agent-first accounts: one call (`POST /api/account/sign_up`) makes an account
