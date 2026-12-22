@@ -62,17 +62,16 @@ Other clients and the tools: [agentdrives.com/docs/mcp](https://agentdrives.com/
 ```console
 $ agentdrives level stripe.com
 Stripe · stripe.com · Payments
-Level 3 of 5 (method v1): Does the work. An agent gets in on its own and does half the core work or more.
+Level 3 of 5 (method v1): Self-serve. An agent gets access on its own: a key by API, OAuth or MCP auth, pay per use with x402, or its own sign-up in a browser
 
   ✓ Access  Gets in on its own: try first, claim later
   ~ Use     Work done: 67% of the core
   · Pay     No payment made: paying needs an account
   ~ Leave   Nothing to cancel; what it made goes after 60 days
 
-Stops at: Pay. Not tried: paying needs an account
 Bot check: hCaptcha at Sign up. The agent got in another way.
 …
-Driven 2 Nov 2026
+Driven 17 Dec 2026
 https://agentdrives.com/tools/stripe?via=cli
 ```
 <!-- /example -->
@@ -186,9 +185,9 @@ No address, no form: an account and its API key in one call, then the agent orde
 
 ```sh
 agentdrives signup                                   # an account and its API key, kept in the session file (0600)
-agentdrives order start --plan audit --product acme.com --email you@acme.com   # a code to your address at the domain
-agentdrives order place --plan audit --product acme.com --email you@acme.com --code 123456   # the order, owned by the account; nothing charged
-agentdrives order pay ad-audit-acme-0123456789abcdef      # Stripe's Checkout link, for your person
+agentdrives order start --plan drive --product acme.com --email you@acme.com   # a code to your address at the domain
+agentdrives order place --plan drive --product acme.com --email you@acme.com --code 123456   # the order, owned by the account; nothing charged
+agentdrives order pay ad-drive-acme-0123456789abcdef      # Stripe's Checkout link, for your person
 agentdrives login-link                               # a one-time link and code (15 minutes) to the dashboard
 ```
 
@@ -232,8 +231,8 @@ answer's `attribution`. `scorecard` of a product not in the directory exits 3.
 
 ```sh
 agentdrives plans
-agentdrives order start --plan audit --product acme.com --email you@acme.com
-agentdrives order confirm --plan audit --product acme.com --email you@acme.com --code 123456 --idempotency-key my-order-1
+agentdrives order start --plan drive --product acme.com --email you@acme.com
+agentdrives order confirm --plan drive --product acme.com --email you@acme.com --code 123456 --idempotency-key my-order-1
 ```
 
 `start` mails a 6-digit code to your work address at the product's domain; `confirm` takes the order and prints

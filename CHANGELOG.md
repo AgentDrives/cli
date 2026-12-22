@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2 (22 Dec 2026)
+
+- The plan to order is the Drive (`drive`); the audit and Certified are no longer sold. `check <domain>` prints
+  `/vendors/order?plan=drive&product=<domain>`, and the examples order `--plan drive`.
+
 ## 0.7.1 (19 Dec 2026)
 
 - `account delete` works when signed in by code too: `--confirm <your address>` deletes that account (an API key still

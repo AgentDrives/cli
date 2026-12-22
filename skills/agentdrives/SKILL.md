@@ -62,8 +62,8 @@ example.com), or the MCP server's `get_provider`, which takes a name or domain.
   `agentdrives signin <email>`, then `--code` with the code they read you from the mail, `agentdrives account`, and
   `agentdrives signout` when done. Never print or store the session token elsewhere.
 - **Ordering for the person's own product, when they ask you to**: `agentdrives signup` (an account and key, no
-  address), `agentdrives order start --plan audit --product <domain> --email <their address at the domain>`, the 6-digit
-  code they read you from that mail, `agentdrives order place --plan audit --product <domain> --email <address> --code
+  address), `agentdrives order start --plan drive --product <domain> --email <their address at the domain>`, the 6-digit
+  code they read you from that mail, `agentdrives order place --plan drive --product <domain> --email <address> --code
   <code>`, then hand them the link `agentdrives order pay
   <order>` prints to pay, and `agentdrives login-link`'s link or code for their dashboard. To change or cancel the plan, the account's
   `billing_portal` tool (`POST https://agentdrives.com/api/account/billing_portal` with the key) answers a Stripe

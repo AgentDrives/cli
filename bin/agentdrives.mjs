@@ -25,7 +25,7 @@
 // Reading the directory takes no key. The account (signin, account, signout) is the sign-in by a mailed code that
 // /docs/api#account describes: its session token goes to the API as Authorization: Bearer, kept in a 0600 file or
 // AGENTDRIVES_SESSION (lib/session.mjs); signup keeps the agent account's API key there the same way (sign_up at
-// /api/account/sign_up, the spine's agent-first accounts). --json on every command. Exit codes: 0 ok, 1 an error or
+// /api/account/sign_up, AgentDrives' agent-first accounts). --json on every command. Exit codes: 0 ok, 1 an error or
 // (status) a level below --min-level, 2 a usage error, 3 not in the directory (level, status, surfaces,
 // scorecard), 4 refused (order, signin: an address outside the product's domain or a free-mail one, a wrong code),
 // 5 not signed in (account, signout: no session, or it has ended). Every answer of the data is CC BY 4.0: --json keeps
@@ -115,7 +115,7 @@ Examples
   agentdrives products --has mcp_open,x402 --min-level 3 --json
   agentdrives changes --since 2026-11-01
   agentdrives signin you@acme.com && agentdrives signin you@acme.com --code 123456 && agentdrives account
-  agentdrives signup && agentdrives order start --plan audit --product acme.com --email you@acme.com && agentdrives order place --plan audit --product acme.com --email you@acme.com --code 123456
+  agentdrives signup && agentdrives order start --plan drive --product acme.com --email you@acme.com && agentdrives order place --plan drive --product acme.com --email you@acme.com --code 123456
 
 Reading the directory needs no account or key. Only your own orders and reports need the sign-in above.`;
 
@@ -146,7 +146,7 @@ function parse(argv) {
 
 /** The order form for a product's full drive and private report: the vendor confirms a work address at its domain, then
  *  pays. The form takes a domain or a slug as product. */
-const orderLink = (base, product) => link(base, "/vendors/order", { plan: "audit", product });
+const orderLink = (base, product) => link(base, "/vendors/order", { plan: "drive", product });
 /** Where a vendor's orders, reports and certificates are, signed in with the work address they ordered with. */
 const ACCOUNT = "/account";
 const out = (s) => process.stdout.write(s.endsWith("\n") ? s : s + "\n");
@@ -338,7 +338,7 @@ function keyOf(env) {
 }
 const NO_KEY = { status: 401, code: "no_key" };
 
-/** signup [--name N]: sign_up (the spine's agent-first account, POST /api/account/sign_up): an account with no address
+/** signup [--name N]: sign_up (AgentDrives' agent-first account, POST /api/account/sign_up): an account with no address
  *  and its API key, shown once by the API and kept in the session file (0600). An account already kept here is not
  *  replaced: signout first. When the file can't be written, the key is printed once with how to use it. */
 async function cmdSignup(api, opt, args, env) {
@@ -358,7 +358,7 @@ async function cmdSignup(api, opt, args, env) {
   try { saved = saveSession(env, { session: key, email: null, expires_at: null, account: acct }); } catch (e) { why = e?.code ?? e?.message ?? String(e); }
   const shown = { account: acct, key_id: a.key?.id ?? null, scopes: a.key?.scopes ?? null, ...(saved ? { saved } : { saved: null, key, note: `couldn't keep it (${why}): set AGENTDRIVES_SESSION to it` }) };
   emit(opt, shown, `Account ${acct} made, with its API key${a.key?.scopes ? ` (scopes ${a.key.scopes.join(", ")})` : ""}.\n` +
-    (saved ? `Key kept in ${saved}. Next: agentdrives order start --plan audit --product <your domain> --email <you@your domain>, then agentdrives order place with the same and --code <the mailed code>`
+    (saved ? `Key kept in ${saved}. Next: agentdrives order start --plan drive --product <your domain> --email <you@your domain>, then agentdrives order place with the same and --code <the mailed code>`
       : `Couldn't keep the key (${why}); it is shown once: AGENTDRIVES_SESSION=${key} agentdrives account`));
   return 0;
 }
@@ -646,7 +646,7 @@ async function cmdAdoption(api, opt, args) {
 async function cmdPlans(api, opt) {
   const a = await api.tool("list_plans", {});
   const r = a.result;
-  emit(opt, a, r.plans.map((p) => `${p.plan.padEnd(10)} ${p.price} ${p.per}: ${p.name}. ${p.what}`).join("\n") + `\nPayment: ${r.checkout}. Order: agentdrives order start --plan audit --product <domain> --email <you@domain>`);
+  emit(opt, a, r.plans.map((p) => `${p.plan.padEnd(10)} ${p.price} ${p.per}: ${p.name}. ${p.what}`).join("\n") + `\nPayment: ${r.checkout}. Order: agentdrives order start --plan drive --product <domain> --email <you@domain>`);
   return 0;
 }
 
