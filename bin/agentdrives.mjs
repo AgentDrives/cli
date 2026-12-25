@@ -15,10 +15,10 @@
 //   agentdrives adoption [--weeks N]                         the weekly survey numbers
 //   agentdrives plans                                        what AgentDrives sells, with prices
 //   agentdrives order start|confirm ...                      order a plan for your own product, up to Stripe's Checkout
-//   agentdrives signup [--name N]                            an agent's own account and API key, one call, no address
+//   agentdrives signup --person <address> [--name N]         an agent's own account and API key; the person it works for is asked by mail
 //   agentdrives domain add <domain> | check <id>             prove the product's domain (DNS TXT or a /.well-known file)
 //   agentdrives order place|pay ...                          order by API key, then Stripe's Checkout for your person
-//   agentdrives login-link                                   a one-time link and code to the dashboard, for your person
+//   agentdrives person <address>                             names that person again
 //   agentdrives signin <email> [--code C]                    the vendor account: a code mailed to the work address, then a session
 //   agentdrives account                                      the signed-in account: orders, reports, certificates, subscriptions
 //   agentdrives signout [--all]                              end the session (every session with --all) and forget it here
@@ -79,18 +79,19 @@ Order for your own product (nothing is charged before Stripe's Checkout)
   agentdrives order confirm --plan <p> --product <domain> --email <you@domain> --code <123456> [--idempotency-key <k>]
                                            Takes the order and prints Stripe's Checkout link
 
-An agent's own account (no address, no form: an API key)
-  agentdrives signup [--name <n>]          Makes an account and its API key, kept in ${CONFIG} (0600)
+An agent's own account (one call, no form: an API key, and its person is asked by mail)
+  agentdrives signup --person <address>    Makes an account and its API key, kept in ${CONFIG} (0600). The person you work for
+                                           gets one mail and says yes or no (--name <n>: what you are called)
   agentdrives key current                  Show the account and key IDs without the secret
   agentdrives key revoke <key_id>          Permanently revoke one remote key. Keep another way in
-  agentdrives account delete --confirm <acct_id | your address>
+  agentdrives account delete --confirm <acct_id | your address> [--code <the code this mails you>]
                                            Permanently delete the account, all keys and sessions
   agentdrives domain add <domain>          A challenge to prove the product's domain: a DNS TXT record or a file
   agentdrives domain check <dom_id>        Checks it once the record or file is up
   agentdrives order place --plan <p> --product <domain> --email <you@domain> --code <123456> [--idempotency-key <k>]
                                            Orders with the key (the domain proved first); nothing is charged yet
   agentdrives order pay <order>            Stripe's Checkout link for that order, to hand to your person
-  agentdrives login-link                   A one-time link and code (15 minutes) that opens the dashboard for your person
+  agentdrives person <address>             Names your person again: they didn't answer, or the address was wrong
 
 Your account (the work address you ordered with; no password, no browser)
   agentdrives signin <you@domain>          Mails a 6-digit code to the address
@@ -115,14 +116,14 @@ Examples
   agentdrives products --has mcp_open,x402 --min-level 3 --json
   agentdrives changes --since 2026-11-01
   agentdrives signin you@acme.com && agentdrives signin you@acme.com --code 123456 && agentdrives account
-  agentdrives signup && agentdrives order start --plan drive --product acme.com --email you@acme.com && agentdrives order place --plan drive --product acme.com --email you@acme.com --code 123456
+  agentdrives signup --person you@acme.com && agentdrives order start --plan drive --product acme.com --email you@acme.com && agentdrives order place --plan drive --product acme.com --email you@acme.com --code 123456
 
 Reading the directory needs no account or key. Only your own orders and reports need the sign-in above.`;
 
-// --key and --email are taken and ignored by signup, so an old script reaches its answer, not a usage error; --name names the account.
+// --key is taken and ignored by signup, so an old script reaches its answer, not a usage error; --person is who it works for, --name what it is called.
 const FLAGS = { json: "bool", all: "bool", "self-serve": "bool", open: "bool", help: "bool", version: "bool", category: "value", limit: "value", "min-level": "value", key: "value", base: "value", name: "value", email: "value",
   query: "value", "max-level": "value", driven: "bool", "not-driven": "bool", has: "value", since: "value", sort: "value", cursor: "value",
-  confirm: "value", task: "value", top: "value", product: "value", weeks: "value", plan: "value", code: "value", "idempotency-key": "value" };
+  confirm: "value", person: "value", task: "value", top: "value", product: "value", weeks: "value", plan: "value", code: "value", "idempotency-key": "value" };
 const SHORT = { h: "help", v: "version" };
 
 class Usage extends Error {}
@@ -338,26 +339,29 @@ function keyOf(env) {
 }
 const NO_KEY = { status: 401, code: "no_key" };
 
-/** signup [--name N]: sign_up (AgentDrives' agent-first account, POST /api/account/sign_up): an account with no address
- *  and its API key, shown once by the API and kept in the session file (0600). An account already kept here is not
- *  replaced: signout first. When the file can't be written, the key is printed once with how to use it. */
+/** signup --person <address> [--name N]: sign_up (AgentDrives' agent-first account, POST /api/account/sign_up): the agent's own
+ *  account and its API key, shown once by the API and kept in the session file (0600). The person it works for gets one mail and
+ *  says yes or no. An account already kept here is not replaced: signout first. When the file can't be written, the key is
+ *  printed once with how to use it. */
 async function cmdSignup(api, opt, args, env) {
-  if (args.length) throw new Usage("signup takes only --name <name>");
+  if (args.length) throw new Usage("signup --person <their address> [--name <what you are called>]");
   const had = loadSession(env);
   if (had && had.from !== "env") {
     emit(opt, { error: "signed_in", message: `an account is kept here already (${had.account ?? had.email ?? "a session"})`, fix: "agentdrives account shows it; agentdrives signout forgets it here first" },
       `An account is kept here already (${had.account ?? had.email ?? "a session"}).\nagentdrives account shows it; agentdrives signout forgets it here first.`);
     return 4;
   }
+  const person = String(opt.person ?? "").trim();
+  if (!person) throw new Usage("signup needs --person <address>: the person you work for. They get one mail that asks whether you are their agent");
   let a;
-  try { a = await api.account("sign_up", opt.name ? { name: String(opt.name) } : {}); } catch (e) { return refused(opt, e); }
+  try { a = await api.account("sign_up", { email: person, ...(opt.name ? { name: String(opt.name) } : {}) }); } catch (e) { return refused(opt, e); }
   const key = a.token ?? a.key?.secret ?? "";
   const acct = a.account?.id ?? null;
   if (!isKey(key)) throw new ApiError("sign_up answered without an API key", { status: 502 });
   let saved = null, why = "";
   try { saved = saveSession(env, { session: key, email: null, expires_at: null, account: acct }); } catch (e) { why = e?.code ?? e?.message ?? String(e); }
-  const shown = { account: acct, key_id: a.key?.id ?? null, scopes: a.key?.scopes ?? null, ...(saved ? { saved } : { saved: null, key, note: `couldn't keep it (${why}): set AGENTDRIVES_SESSION to it` }) };
-  emit(opt, shown, `Account ${acct} made, with its API key${a.key?.scopes ? ` (scopes ${a.key.scopes.join(", ")})` : ""}.\n` +
+  const shown = { account: acct, key_id: a.key?.id ?? null, scopes: a.key?.scopes ?? null, person: a.person ?? null, ...(saved ? { saved } : { saved: null, key, note: `couldn't keep it (${why}): set AGENTDRIVES_SESSION to it` }) };
+  emit(opt, shown, `Account ${acct} made, with its API key${a.key?.scopes ? ` (scopes ${a.key.scopes.join(", ")})` : ""}.\nWe mailed your person: once they say yes they see what you do and pay, and can end your key. If they say no, the account is gone.\n` +
     (saved ? `Key kept in ${saved}. Next: agentdrives order start --plan drive --product <your domain> --email <you@your domain>, then agentdrives order place with the same and --code <the mailed code>`
       : `Couldn't keep the key (${why}); it is shown once: AGENTDRIVES_SESSION=${key} agentdrives account`));
   return 0;
@@ -399,19 +403,19 @@ async function cmdOrderByKey(api, opt, args, env) {
   }
   const r = a.result ?? {};
   emit(opt, a, step === "place"
-    ? `Order ${r.order} taken (${r.plan}${r.price ? `, ${r.price} ${r.per ?? ""}` : ""}); nothing is charged yet.\nPay: agentdrives order pay ${r.order}${r.pay_order ? " (or pay_order over x402)" : ""}`
+    ? `Order ${r.order} taken (${r.plan}${r.price ? `, ${r.price} ${r.per ?? ""}` : ""}); nothing is charged yet.\nPay: agentdrives order pay ${r.order}`
     : `Checkout for ${r.order}: ${r.checkout_url}\nHand it to your person; once paid, agentdrives account shows the order paid.`);
   return 0;
 }
 
-/** login-link: login_link with the kept key: a one-time link and code (15 minutes) for the person's dashboard. */
-async function cmdLoginLink(api, opt, args, env) {
-  if (args.length) throw new Usage("login-link takes no arguments");
+/** person <address>: email_link with the kept key: names the person again, when they didn't answer or the address was wrong. */
+async function cmdPerson(api, opt, args, env) {
+  if (args.length !== 1) throw new Usage("person <the address of the person you work for>");
   const k = keyOf(env);
   if (!k) return refused(opt, NO_KEY);
   let a;
-  try { a = await api.account("login_link", {}, bearer(k)); } catch (e) { return refused(opt, e); }
-  emit(opt, a, `For your person, once, until ${a.expires_at ?? "15 minutes from now"}:\n  ${a.url}\n  or the code ${a.code} at ${link(api.base, "/account/login")}`);
+  try { a = await api.account("email_link", { email: args[0] }, bearer(k)); } catch (e) { return refused(opt, e); }
+  emit(opt, a, `We mailed them${a.person?.until ? `; they can answer until ${a.person.until}` : ""}. The link in an earlier mail no longer works.`);
   return 0;
 }
 
@@ -419,8 +423,8 @@ async function cmdLoginLink(api, opt, args, env) {
  *  it has ended), with the API's code, message and fix. Anything else is thrown on. */
 function refused(opt, e) {
   if (e.code === "no_key") {
-    emit(opt, { error: "unauthorized", signed_in: false, message: "no API key kept here", fix: "agentdrives signup makes an account and keeps its key (or set AGENTDRIVES_SESSION to a key)" },
-      "No API key kept here.\nagentdrives signup makes an account and keeps its key (or set AGENTDRIVES_SESSION to a key).");
+    emit(opt, { error: "unauthorized", signed_in: false, message: "no API key kept here", fix: "agentdrives signup --person <their address> makes an account and keeps its key (or set AGENTDRIVES_SESSION to a key)" },
+      "No API key kept here.\nagentdrives signup --person <their address> makes an account and keeps its key (or set AGENTDRIVES_SESSION to a key).");
     return 5;
   }
   if (e.status === 401 && ["invalid", "revoked", "expired"].includes(e.code)) {
@@ -435,7 +439,8 @@ function refused(opt, e) {
   }
   if ([400, 403, 409, 422, 429].includes(e.status) && e.code !== "invalid_input" || e.code === "code_invalid") {
     const msg = String(e.message).replace(/^[a-z_]+: /, "");
-    const fix = e.code === "code_invalid" ? "read the newest code from the mail, or ask for a new one: agentdrives signin <your email>" : e.fix;
+    const fix = e.code !== "code_invalid" ? e.fix : opt.confirm ? `read the newest code from the mail, or ask for a new one: agentdrives account delete --confirm ${opt.confirm}`
+      : "read the newest code from the mail, or ask for a new one: agentdrives signin <your email>";
     emit(opt, { error: e.code, message: msg, fix }, `${msg}\n${fix}`);
     return 4;
   }
@@ -476,7 +481,7 @@ async function cmdAccount(api, opt, args, env) {
   let a;
   try { a = await api.tool("get_vendor_account", {}, bearer(s)); } catch (e) { return refused(opt, e); }
   const r = a.result ?? {};
-  const lines = [r.email ? `Signed in as ${r.email}${r.name ? ` (${r.name})` : ""}.` : `Account ${r.account ?? r.account_id ?? "?"}${r.name ? ` (${r.name})` : ""}, no address linked.`];
+  const lines = [r.email ? `Signed in as ${r.email}${r.name ? ` (${r.name})` : ""}.` : `Account ${r.account ?? r.account_id ?? "?"}${r.name ? ` (${r.name})` : ""}, an agent's own.`];
   if (r.domains?.length) lines.push(`Proved domains: ${r.domains.join(", ")}`);
   lines.push(r.orders?.length ? `Orders:` : r.orders_readable === false ? "Orders: can't be read right now; they're on the web at /account." : `No orders yet: agentdrives plans, then agentdrives order ${isKey(s.token) ? "place" : "start"} ...`);
   for (const o of r.orders ?? []) {
@@ -524,14 +529,23 @@ async function cmdKey(api, opt, args, env) {
 }
 
 async function cmdDelete(api, opt, args, env) {
-  // A kept API key confirms with its acct_ ID; a mailed-code session (signin) with its address.
+  // A kept API key confirms with its acct_ ID; a mailed-code session (signin) with its address, and with the code that the first call mails for this alone.
   const s = loadSession(env);
   const key = s && isKey(s.token);
   if (args.length !== 1 || !(key ? /^acct_[0-9a-f]{16}$/ : /^[^@\s]+@[^@\s]+$/).test(opt.confirm ?? ""))
-    throw new Usage("account delete --confirm <acct_id> with an API key (find the ID with agentdrives key current), or --confirm <your address> when signed in by code");
+    throw new Usage("account delete --confirm <acct_id> with an API key (find the ID with agentdrives key current), or --confirm <your address> [--code <123456>] when signed in by code");
   if (!s) return refused(opt, { status: 401 });
   try {
-    const { result } = await api.tool("vendor_delete_account", { confirm: opt.confirm }, bearer(s));
+    const { result } = await api.tool("vendor_delete_account", { confirm: opt.confirm, ...(!key && opt.code ? { code: String(opt.code) } : {}) }, bearer(s));
+    if (!key && result?.status === "code_sent") {
+      emit(opt, result, `Nothing is deleted yet: we mailed a code to ${opt.confirm}.\nThen: agentdrives account delete --confirm ${opt.confirm} --code <the 6 digits>`);
+      return 0;
+    }
+    if (key && result?.status === "ended" && result.account === opt.confirm) {
+      const forgot = clearKey(env, s.token);
+      emit(opt, { ...result, forgot }, `All keys of ${result.account} ended. The account stays without a key: it was paid for, and what was bought is of who paid.`);
+      return 0;
+    }
     if (result?.status !== "deleted" || (key && result.account !== opt.confirm))
       throw new ApiError("Deletion unconfirmed. Check agentdrives account before retrying.");
     const forgot = key ? clearKey(env, s.token) : forgetSession(env);
@@ -700,13 +714,14 @@ export async function main(argv, env = process.env) {
     if (cmd === "order") return await cmdOrder(api, opt, args, env);
     if (cmd === "signup") return await cmdSignup(api, opt, args, env);
     if (cmd === "domain") return await cmdDomain(api, opt, args, env);
-    if (cmd === "login-link") return await cmdLoginLink(api, opt, args, env);
+    if (cmd === "person") return await cmdPerson(api, opt, args, env);
+    if (cmd === "login-link") throw new Usage("login-link is gone: your person signs in at https://agentdrives.com/account with their own address. agentdrives person <address> asks them whether you are theirs");
     if (cmd === "signin") return await cmdSignin(api, opt, args, env);
     if (cmd === "key") return await cmdKey(api, opt, args, env);
     if (p.pos[0] === "account" && args[0] === "delete") return await cmdDelete(api, opt, args, env);
     if (cmd === "account") return await cmdAccount(api, opt, args, env);
     if (cmd === "signout") return await cmdSignout(api, opt, args, env);
-    throw new Usage(`unknown command '${cmd}'. Commands: level, status, surfaces, find, check, categories, report, products, search, scorecard, compare, leaderboards, changes, adoption, plans, order, signup, key, domain, login-link, signin, account, signout`);
+    throw new Usage(`unknown command '${cmd}'. Commands: level, status, surfaces, find, check, categories, report, products, search, scorecard, compare, leaderboards, changes, adoption, plans, order, signup, key, domain, person, signin, account, signout`);
   } catch (e) {
     const usage = e instanceof Usage;
     if (opt.json) out(JSON.stringify({ error: usage ? "usage" : e.code || "error", message: e.message, ...(e.fix ? { fix: e.fix } : {}) }, null, 2));

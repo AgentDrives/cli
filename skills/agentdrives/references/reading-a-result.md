@@ -44,8 +44,8 @@ In `api/tools.json` (the directory) and `api/tools/<slug>.json` (one product, an
 | `level`, `level_name` | The level, 0 to 5, and its name under its method |
 | `method_version` | The method the level was set under: `v1` (every level today) or `v2` |
 | `entry` | `self-start`: the agent signed up, verified and got its key alone |
-| `stages` | `in`, `work`, `pay`, `leave`, each with `state` (`yes`, `no`, `part`, `na`, `unreached`) and `text` |
-| `outcomes` | The five outcomes: `find`, `access`, `use`, `pay`, `leave`, each with `state` and `text` (the last four are the stages; `find`, shown as Learn, is whether our agent read the product's docs on its own and can act on them, and decides no level) |
+| `stages` | `in`, `work`, `pay`, `leave`, each with `state` (`yes`, `no`, `part`, `na`, `unreached`), `result` (the product page's words: On its own, In a browser, Needed a person, Not tested and more) and `text` |
+| `outcomes` | The five outcomes: `find`, `access`, `use`, `pay`, `leave`, each with `state`, `result` and `text` (the last four are the stages; `find`, shown as Find & read, is whether our agent read the product's docs on its own and can act on them, and decides no level) |
 | `access` | How an agent gets in: one entry per way that worked on its own (`key`: pay_per_call, keyless, key_by_api, browser_signup and more; `label`; `minutes` to the first call), or the key person when none did |
 | `coverage_core` | Share of the core work done, in percent (`null`: not measured) |
 | `stop`, `first_blocker` | The step where the agent stopped, and what stopped it |

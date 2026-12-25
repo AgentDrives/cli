@@ -64,10 +64,10 @@ $ agentdrives level stripe.com
 Stripe · stripe.com · Payments
 Level 3 of 5 (method v1): Self-serve. An agent gets access on its own: a key by API, OAuth or MCP auth, pay per use with x402, or its own sign-up in a browser
 
-  ✓ Access  Gets in on its own: try first, claim later
-  ~ Use     Work done: 67% of the core
-  · Pay     No payment made: paying needs an account
-  ~ Leave   Nothing to cancel; what it made goes after 60 days
+  ✓ Get access       On its own
+  · Do the job       Not tested
+  · Pay              Not tested
+  · Manage & cancel  Not tested
 
 Bot check: hCaptcha at Sign up. The agent got in another way.
 …
@@ -181,14 +181,15 @@ session, or one that has ended, exit 5. `login`, `logout` and `whoami` are the s
 
 ### An agent's own account (0.5.0)
 
-No address, no form: an account and its API key in one call, then the agent orders and pays for its own product.
+One call makes the agent's own account and its API key. The person it works for gets one mail: yes, and they see what it does and
+pays and can end its key; no, and the account is gone. The key works at once.
 
 ```sh
-agentdrives signup                                   # an account and its API key, kept in the session file (0600)
+agentdrives signup --person you@acme.com             # an account and its API key, kept in the session file (0600)
 agentdrives order start --plan drive --product acme.com --email you@acme.com   # a code to your address at the domain
 agentdrives order place --plan drive --product acme.com --email you@acme.com --code 123456   # the order, owned by the account; nothing charged
 agentdrives order pay ad-drive-acme-0123456789abcdef      # Stripe's Checkout link, for your person
-agentdrives login-link                               # a one-time link and code (15 minutes) to the dashboard
+agentdrives person you@acme.com                      # names the person again, when they didn't answer
 ```
 
 The key goes to the API as `Authorization: Bearer`, from the same file `signin` uses (or `AGENTDRIVES_SESSION`); a
@@ -199,10 +200,11 @@ starts before it is paid.
 ### Revoke a key or delete an account (0.5.1)
 
 Run `agentdrives key current --json` to see the public `account` and `key_id`. Keep the secret out of command arguments.
-Choose one action with a key that has account scope.
+The sign-up key has full access (`*`). With a limited key, `account` lets you manage keys.
+Reading the whole account, exporting it or deleting it requires `*`.
 
-- `agentdrives key revoke key_0123456789abcdef` permanently stops that key. Revoking your last key can lock you out.
-- `agentdrives account delete --confirm acct_0123456789abcdef` deletes the account and ends every key and session; signed in by code, `--confirm` takes your address.
+- `agentdrives key revoke key_0123456789abcdef` permanently stops that key. You need `account` or `*` and all the rights of the key you revoke. Revoking your last key can lock you out.
+- `agentdrives account delete --confirm acct_0123456789abcdef` with a full-access key deletes the account and ends every key and session. If you signed in by code, give your address as `--confirm`. The first call mails a code for deletion. Repeat the command with `--code` to delete the account.
   Use this directly while your key still works. Open work or a renewing plan blocks deletion.
 
 Both accept `--json`. A successful operation clears the matching local key. Unset `AGENTDRIVES_SESSION` yourself
@@ -251,7 +253,7 @@ Every command takes `--json` and prints one JSON object. Errors in `--json` mode
 | 2 | Wrong command or option |
 | 3 | `level`, `status`, `surfaces`, `scorecard`: the product isn't in the directory |
 | 4 | Refused: `order`, `signin` with an address outside the product's domain or a free-mail one, or a wrong code; `order place` without the mailed code; a second `signup` |
-| 5 | Not signed in: `account`, `signout` with no session, or one that has ended; `domain`, `order place`/`pay`, `login-link` with no live API key |
+| 5 | Not signed in: `account`, `signout` with no session, or one that has ended; `domain`, `order place`/`pay`, `person` with no live API key |
 
 `level --json` gives `product` with `level`, `level_name`, `method_version` (`v1` or `v2`: the method the level was set under), `gets_in_alone`, `stages`, `stop` (`at`, `step`, `why`),
 `bot_check` (`vendor`, `at` and `step`: where the agent met it, `other_way`: it got in another way), `can_do`,

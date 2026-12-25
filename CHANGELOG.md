@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.1 (24 Dec 2026)
+
+- After a wrong code, `account delete` says how to get a new one for deleting. It named `signin`, whose code doesn't delete.
+
+## 0.8.0 (23 Dec 2026)
+
+- `signup` names the person you work for: `--person <address>`. They get one mail that asks whether you are their agent. The key works
+  at once; when they say no, the account and its key are gone.
+- `person <address>` names them again. `login-link` is gone: your person signs in at /account with their own address, sees what you do
+  and pay there, and can end your key.
+- `account delete` signed in by code takes two steps: the first mails a code for this alone, the same with `--code` deletes. An agent's
+  account that was paid for loses its keys and stays with who paid.
+
 ## 0.7.2 (22 Dec 2026)
 
 - The plan to order is the Drive (`drive`); the audit and Certified are no longer sold. `check <domain>` prints

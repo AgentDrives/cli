@@ -61,13 +61,14 @@ example.com), or the MCP server's `get_provider`, which takes a name or domain.
 - **The person's own AgentDrives account** (orders, reports): only when they ask, with their work address:
   `agentdrives signin <email>`, then `--code` with the code they read you from the mail, `agentdrives account`, and
   `agentdrives signout` when done. Never print or store the session token elsewhere.
-- **Ordering for the person's own product, when they ask you to**: `agentdrives signup` (an account and key, no
-  address), `agentdrives order start --plan drive --product <domain> --email <their address at the domain>`, the 6-digit
+- **Ordering for the person's own product, when they ask you to**: `agentdrives signup --person <their address>`
+  (an account and key; they get one mail that asks whether you are their agent), `agentdrives order start --plan drive --product <domain> --email <their address at the domain>`, the 6-digit
   code they read you from that mail, `agentdrives order place --plan drive --product <domain> --email <address> --code
   <code>`, then hand them the link `agentdrives order pay
-  <order>` prints to pay, and `agentdrives login-link`'s link or code for their dashboard. To change or cancel the plan, the account's
+  <order>` prints to pay. They see it all at
+  https://agentdrives.com/account, signed in with that address. To change or cancel the plan, the account's
   `billing_portal` tool (`POST https://agentdrives.com/api/account/billing_portal` with the key) answers a Stripe
-  portal `url` for them to open; the dashboard's Billing opens the same. Never pay or order unasked.
+  portal `url` for them to open; Payments in their dashboard does the same. Never pay or order unasked.
 
 ## 4. Tell the person
 
